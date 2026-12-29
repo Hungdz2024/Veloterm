@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeloTerm</title>
+  <link rel="stylesheet" href="vendor/xterm.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Custom Frameless Titlebar (matches macOS/Glass aesthetic) -->
+    <header id="titlebar">
+      <div class="titlebar-left">
+        <button id="btn-shell-menu" class="icon-btn" title="Shell / New Tab">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+            <polyline points="7 10 10 12.5 7 15"></polyline>
+            <line x1="12.5" y1="15" x2="17" y2="15"></line>
+          </svg>
+        </button>
+        <button id="btn-settings" class="icon-btn" title="Settings (Alt + .)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15.5 14"></polyline>
+          </svg>
+        </button>
+        <button id="btn-new-tab" class="icon-btn" title="New Tab (Ctrl + T)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div id="titlebar-drag" class="titlebar-center">
+        <span id="title-cwd">C:\Users</span>
+      </div>
+
+      <div class="titlebar-right">
+        <button id="btn-maximize" class="traffic-dot dot-green" title="Maximize / Restore"></button>
+        <button id="btn-minimize" class="traffic-dot dot-yellow" title="Minimize"></button>
+        <button id="btn-close" class="traffic-dot dot-red" title="Close"></button>
+      </div>
+
+      <!-- Shell Picker Dropdown -->
+      <div id="shell-dropdown" class="dropdown hidden">
+        <div class="dropdown-header" data-i18n="open_new_tab">Mở tab mới</div>
+        <div id="shell-list"></div>
+        <div class="dropdown-divider"></div>
+        <button id="dropdown-open-settings" class="dropdown-item">
+          <span class="badge badge-cfg">⚙</span>
+          <span data-i18n="settings_shortcut">Cài đặt (Alt + .)</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Multi-Tab Bar (auto-visible when >= 2 tabs) -->
+    <div id="tabbar" class="hidden">
+      <div id="tabs-container"></div>
+    </div>
+
+    <!-- Terminal Mount Area -->
+    <main id="terminal-container"></main>
+  </div>
+
+  <!-- Settings Modal (Ctrl + .) -->
+  <div id="settings-overlay" class="hidden">
+    <div id="settings-modal">
+      <aside class="settings-sidebar">
+        <div class="settings-brand">
+          <span class="brand-glyph">&gt;_</span>
+          <div>
+            <div class="brand-name">VeloTerm</div>
+            <div class="brand-sub">Rust • ConPTY</div>
+          </div>
+        </div>
+        <nav class="settings-nav">
+          <button class="nav-item active" data-tab="general" data-i18n="tab_general">Chung</button>
+          <button class="nav-item" data-tab="appearance" data-i18n="tab_appearance">Giao diện &amp; Màu sắc</button>
+          <button class="nav-item" data-tab="typography" data-i18n="tab_typography">Phông chữ &amp; Con trỏ</button>
+          <button class="nav-item" data-tab="shortcuts" data-i18n="tab_shortcuts">Phím tắt</button>
+        </nav>
+        <div class="settings-sidebar-footer">
+          <span class="kbd-hint">Alt + .</span>
+        </div>
+      </aside>
+
+      <section class="settings-content">
+        <div class="settings-header">
+          <h2 id="settings-section-title" data-i18n="tab_general">Chung</h2>
+          <button id="btn-close-settings" class="close-modal-btn" title="Esc">✕</button>
+        </div>
+
+        <div class="settings-body">
+          <!-- GENERAL -->
+          <div class="settings-pane active" data-pane="general">
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_language">Ngôn ngữ giao diện</label>
+                <p data-i18n="desc_language">Chuyển đổi giữa Tiếng Việt và Tiếng Anh</p>
+              </div>
+              <select id="cfg-language" class="input-ctrl">
+                <option value="vi">Tiếng Việt</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_default_shell">Shell mặc định</label>
+                <p data-i18n="desc_default_shell">Shell được mở tự động khi khởi động hoặc tạo tab mới</p>
+              </div>
+              <select id="cfg-default-shell" class="input-ctrl"></select>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_startup_dir">Thư mục khởi động</label>
+                <p data-i18n="desc_startup_dir">Để trống để trỏ thẳng vào thư mục User hệ thống (%USERPROFILE%)</p>
+              </div>
+              <input id="cfg-startup-dir" type="text" class="input-ctrl" placeholder="%USERPROFILE%" />
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_hotkey">Phím tắt mở nhanh toàn cục</label>
+                <p data-i18n="desc_hotkey">Gọi hoặc ẩn nhanh cửa sổ terminal ở bất kỳ đâu trên Windows</p>
+              </div>
+              <select id="cfg-hotkey" class="input-ctrl">
+                <option value="Alt+T">Alt + T</option>
+                <option value="Ctrl+Alt+T">Ctrl + Alt + T</option>
+                <option value="Alt+`">Alt + `</option>
+                <option value="Ctrl+`">Ctrl + `</option>
+                <option value="Alt+Space">Alt + Space</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_hide_tray">Ẩn xuống khay hệ thống khi đóng</label>
+                <p data-i18n="desc_hide_tray">Giữ chạy nền để mở tức thì bằng phím tắt Alt + T</p>
+              </div>
+              <label class="switch">
+                <input id="cfg-hide-tray" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_custom_prompt">Giao diện dòng lệnh tối giản</label>
+                <p data-i18n="desc_custom_prompt">Hiển thị user@host đường_dẫn % cho PowerShell và tự cập nhật thanh tiêu đề</p>
+              </div>
+              <label class="switch">
+                <input id="cfg-custom-prompt" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_copy_select">Tự sao chép khi bôi đen</label>
+                <p data-i18n="desc_copy_select">Tự động copy nội dung vào clipboard khi chọn văn bản</p>
+              </div>
+              <label class="switch">
+                <input id="cfg-copy-select" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- APPEARANCE -->
+          <div class="settings-pane" data-pane="appearance">
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_tint">Màu nền (Solid Background)</label>
+                <p data-i18n="desc_tint">Màu nền đơn sắc cho cửa sổ terminal</p>
+              </div>
+              <input id="cfg-tint" type="color" class="color-ctrl" />
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_theme">Bảng màu (Color Theme)</label>
+                <p data-i18n="desc_theme">Tông màu chữ và ANSI cho terminal</p>
+              </div>
+              <select id="cfg-theme" class="input-ctrl">
+                <option value="velvet_dark">Velvet Dark (Default)</option>
+                <option value="tokyo_night">Tokyo Night</option>
+                <option value="dracula">Dracula</option>
+                <option value="catppuccin">Catppuccin Mocha</option>
+                <option value="nord">Nord</option>
+                <option value="one_dark">One Dark Pro</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- TYPOGRAPHY -->
+          <div class="settings-pane" data-pane="typography">
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_font_family">Phông chữ (Font Family)</label>
+                <p data-i18n="desc_font_family">Hỗ trợ đầy đủ dấu Tiếng Việt Unicode &amp; Nerd Fonts</p>
+              </div>
+              <input id="cfg-font-family" type="text" class="input-ctrl wide" />
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_font_presets">Chọn nhanh phông chữ</label>
+                <p data-i18n="desc_font_presets">Các font monospace hiển thị tiếng Việt sắc nét</p>
+              </div>
+              <div class="preset-chips">
+                <button type="button" class="chip" data-font="'Cascadia Code', 'Consolas', monospace">Cascadia Code</button>
+                <button type="button" class="chip" data-font="'JetBrains Mono', 'Consolas', monospace">JetBrains Mono</button>
+                <button type="button" class="chip" data-font="'Consolas', 'Courier New', monospace">Consolas</button>
+                <button type="button" class="chip" data-font="'Fira Code', 'Consolas', monospace">Fira Code</button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_font_size">Cỡ chữ (Font Size)</label>
+                <p data-i18n="desc_font_size">Có thể chỉnh nhanh bằng Ctrl + / Ctrl -</p>
+              </div>
+              <div class="range-wrap">
+                <input id="cfg-font-size" type="range" min="10" max="28" step="1" />
+                <span id="val-font-size" class="range-val">14px</span>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_line_height">Chiều cao dòng (Line Height)</label>
+                <p data-i18n="desc_line_height">Khoảng cách giữa các dòng để dấu tiếng Việt thoáng hơn</p>
+              </div>
+              <div class="range-wrap">
+                <input id="cfg-line-height" type="range" min="1.0" max="1.6" step="0.05" />
+                <span id="val-line-height" class="range-val">1.25</span>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_cursor_style">Kiểu con trỏ</label>
+                <p data-i18n="desc_cursor_style">Block, Underline hoặc Bar</p>
+              </div>
+              <select id="cfg-cursor-style" class="input-ctrl">
+                <option value="block">Block (█)</option>
+                <option value="underline">Underline (_)</option>
+                <option value="bar">Bar (|)</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_cursor_blink">Nhấp nháy con trỏ</label>
+                <p data-i18n="desc_cursor_blink">Bật/tắt hiệu ứng nháy con trỏ</p>
+              </div>
+              <label class="switch">
+                <input id="cfg-cursor-blink" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label data-i18n="lbl_scrollback">Bộ đệm cuộn (Scrollback)</label>
+                <p data-i18n="desc_scrollback">Số dòng lịch sử tối đa giữ lại mỗi tab</p>
+              </div>
+              <input id="cfg-scrollback" type="number" min="1000" max="100000" step="1000" class="input-ctrl small" />
+            </div>
+          </div>
+
+          <!-- SHORTCUTS -->
+          <div class="settings-pane" data-pane="shortcuts">
+            <div class="shortcuts-grid">
+              <div class="sc-item"><span data-i18n="sc_quick_open">Mở / Ẩn nhanh toàn cục</span><kbd id="sc-hotkey-display">Alt + T</kbd></div>
+              <div class="sc-item"><span data-i18n="sc_settings">Mở / Đóng Cài đặt</span><kbd>Alt + .</kbd></div>
+              <div class="sc-item"><span data-i18n="sc_new_tab">Tạo tab mới</span><kbd>Ctrl + T / Ctrl + Shift + T</kbd></div>
+              <div class="sc-item"><span data-i18n="sc_close_tab">Đóng tab hiện tại</span><kbd>Ctrl + W</kbd></div>
+              <div class="sc-item"><span data-i18n="sc_next_tab">Chuyển tab tiếp theo</span><kbd>Ctrl + Tab</kbd></div>
+              <div class="sc-item"><span data-i18n="sc_prev_tab">Chuyển tab trước đó</span><kbd>Ctrl + Shift + Tab</kbd></div>
+              <div class="sc-item"><span data-i18n="sc_jump_tab">Chuyển nhanh đến tab 1-9</span><kbd>Ctrl + 1..9</kbd></div>
+              <div class="sc-item"><span data-i18n="sc_copy">Sao chép / Ngắt lệnh (SIGINT)</span><kbd>Ctrl + C</kbd></div>
+              <div class="sc-item"><span data-i18n="sc_paste">Dán từ Clipboard</span><kbd>Ctrl + V</kbd></div>
+              <div class="sc-item"><span data-i18n="sc_zoom_in">Phóng to cỡ chữ</span><kbd>Alt + = / Ctrl + =</kbd></div>
+              <div class="sc-item"><span data-i18n="sc_zoom_out">Thu nhỏ cỡ chữ</span><kbd>Alt + - / Ctrl + -</kbd></div>
+              <div class="sc-item"><span data-i18n="sc_zoom_reset">Cỡ chữ mặc định</span><kbd>Alt + 0 / Ctrl + 0</kbd></div>
+              <div class="sc-item"><span data-i18n="sc_fullscreen">Toàn màn hình</span><kbd>Alt + Enter / F11</kbd></div>
+            </div>
+            <div class="config-path-box">
+              <span data-i18n="lbl_config_file">Tệp cấu hình:</span>
+              <code id="config-path-text"></code>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-footer">
+          <button id="btn-reset-settings" class="btn-secondary" data-i18n="btn_reset">Khôi phục mặc định</button>
+          <button id="btn-save-settings" class="btn-primary" data-i18n="btn_save">Lưu &amp; Áp dụng</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="vendor/xterm.js"></script>
+  <script src="vendor/addon-fit.js"></script>
+  <script src="vendor/addon-web-links.js"></script>
+  <script src="vendor/addon-unicode11.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

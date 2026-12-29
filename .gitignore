@@ -1,0 +1,4 @@
+/target/
+*.WebView2/
+**/*.rs.bk
+*.pdb

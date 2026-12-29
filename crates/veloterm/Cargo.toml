@@ -1,0 +1,29 @@
+[package]
+name = "veloterm"
+version = "1.0.0"
+edition = "2021"
+description = "VeloTerm - Translucent Rust Terminal for Windows 10/11 with PowerShell 7, Bash, CMD, Vietnamese UTF-8, Tabs & Alt+T Quick Launch"
+
+[dependencies]
+tao = { version = "0.30", features = ["rwh_05"] }
+wry = { version = "0.47" }
+portable-pty = "0.8"
+global-hotkey = "0.6"
+tray-icon = "0.19"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+dirs = "5.0"
+base64 = "0.22"
+arboard = "3.4"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Controls",
+    "Win32_Graphics_Dwm",
+    "Win32_System_Threading",
+    "Win32_System_LibraryLoader",
+] }
+
+[build-dependencies]
+embed-resource = "2.4"
